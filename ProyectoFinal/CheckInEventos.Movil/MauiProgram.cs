@@ -15,6 +15,11 @@ public static class MauiProgram
 
     public static MauiApp CreateMauiApp()
     {
+        // Fechas y números en español de México sin importar el idioma del dispositivo
+        var cultura = new System.Globalization.CultureInfo("es-MX");
+        System.Globalization.CultureInfo.DefaultThreadCurrentCulture = cultura;
+        System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = cultura;
+
         var builder = MauiApp.CreateBuilder();
         builder
             .UseMauiApp<App>()
@@ -40,6 +45,10 @@ public static class MauiProgram
         // Capacidades del dispositivo: cámara (QR) y GPS
         builder.Services.AddSingleton<QrLectorService>();
         builder.Services.AddSingleton<UbicacionService>();
+        builder.Services.AddSingleton<QrGeneradorService>();
+
+        // Tiempo real (SignalR): una sola conexión para toda la app
+        builder.Services.AddSingleton<CheckInTiempoRealService>();
 
 #if DEBUG
         builder.Services.AddBlazorWebViewDeveloperTools();

@@ -43,6 +43,10 @@
 		<!-- Lectura de QR desde foto (cámara o galería): ZXing + SkiaSharp, multiplataforma -->
 		<PackageReference Include="ZXing.Net.Bindings.SkiaSharp" Version="0.16.22" />
 		<PackageReference Include="SkiaSharp" Version="3.119.1" />
+		<!-- Generación del QR de cada evento -->
+		<PackageReference Include="QRCoder" Version="1.6.0" />
+		<!-- Llegadas en tiempo real -->
+		<PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.0" />
 	</ItemGroup>
 
 	<ItemGroup>
