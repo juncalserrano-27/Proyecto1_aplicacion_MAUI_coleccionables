@@ -471,3 +471,8 @@ input.invalid, select.invalid {
 .coordenadas { margin-top: 10px; font-size: 12px; color: var(--sapContent_LabelColor); font-family: Consolas, monospace; }
 
 .acciones-fila { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* ---- Formulario de evento ---- */
+.subtitulo { font-size: 15px; margin: 0 0 8px 0; }
+.dos-columnas { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 420px) { .dos-columnas { grid-template-columns: 1fr; } }
