@@ -43,6 +43,28 @@ public static class ApiEndpoints
             return Results.Created($"/odata/Eventos({evento.Id})", Mapeo.AEventoDto(evento));
         });
 
+        // Registro de un alumno nuevo (la matrícula no se puede repetir)
+        api.MapPost("/asistentes", async (NuevoAsistenteDto nuevo, CheckInContext db, CancellationToken ct) =>
+        {
+            if (!EsValido(nuevo, out var errores))
+                return Results.ValidationProblem(errores);
+
+            var matricula = nuevo.Matricula.Trim().ToUpperInvariant();
+            if (await db.Asistentes.AnyAsync(a => a.Matricula == matricula, ct))
+                return Results.Problem("Esa matrícula ya está registrada. Usa 'Ya estoy registrado'.", statusCode: StatusCodes.Status409Conflict);
+
+            var asistente = new Asistente
+            {
+                Nombre = nuevo.Nombre.Trim(),
+                Matricula = matricula,
+                Carrera = nuevo.Carrera
+            };
+            db.Asistentes.Add(asistente);
+            await db.SaveChangesAsync(ct);
+
+            return Results.Created($"/odata/Asistentes({asistente.Id})", Mapeo.AAsistenteDto(asistente));
+        });
+
         // Check-in al escanear el QR
         api.MapPost("/checkin", async (CheckInRequest solicitud, CheckInService servicio, CancellationToken ct) =>
         {
