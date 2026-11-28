@@ -8,6 +8,20 @@ La universidad registra la asistencia a conferencias, talleres y ferias en papel
 - **El organizador** ve en **tiempo real** quién llegó.
 - **La IA** predice cuántos inscritos llegarán realmente (*no-shows*) y avisa si se rebasará la capacidad.
 
+## Cómo se usa (3 pestañas)
+
+| Pestaña | Quién la usa | Para qué |
+|---|---|---|
+| **Eventos** | Organizador | Ver eventos (en curso, próximos y terminados), crear uno con **Nuevo evento** y abrir su detalle: **QR** para proyectar, **llegadas en vivo** y **predicción de asistencia (IA)** |
+| **Check-in** | Asistente | Al llegar, **escanear el QR** (cámara o imagen; o teclear el código). La app toma el **GPS** y el servidor registra la llegada si estás en el lugar |
+| **Mi perfil** | Asistente | Identificarse con la matrícula (**Ya estoy registrado**) o darse de alta (**Soy nuevo**). Se guarda en el teléfono |
+
+**Flujo completo:**
+1. El organizador crea el evento en el lugar con "Usar mi ubicación".
+2. Proyecta el QR.
+3. Cada alumno entra a Mi perfil una sola vez y luego hace Check-in.
+4. El organizador ve las llegadas aparecer solas en el detalle del evento.
+
 ## Arquitectura
 
 ```
@@ -64,7 +78,7 @@ ProyectoFinal/
 |---|---|
 | 2+ entidades con relación | `Evento 1—N Registro N—1 Asistente` (`Api/Modelos/Entidades.cs`, `Datos/CheckInContext.cs`) |
 | Lista → detalle con ID como parámetro | `Pages/Eventos.razor` → `Pages/EventoDetalle.razor` (`@page "/eventos/{Id:int}"`, carga en `OnParametersSetAsync`) |
-| Formulario con validación | `Pages/NuevoEvento.razor` con `EditForm` + `DataAnnotationsValidator`. Las reglas están en `Shared/Dtos/NuevoEventoDto.cs` y la API las vuelve a validar |
+| Formulario con validación | `Pages/NuevoEvento.razor` y registro de alumno en `Pages/Perfil.razor`, ambos con `EditForm` + `DataAnnotationsValidator`. Las reglas están en `Shared/Dtos/NuevoEventoDto.cs` y la API las vuelve a validar |
 | Capacidad del dispositivo con sentido | **QR** (`QrLectorService`: cámara o imagen) + **GPS** (`UbicacionService`), validados en el servidor (`CheckInService`) |
 | Datos desde un backend | OData propio (`/odata/Eventos`, `/odata/Asistentes`, `/odata/Registros`) |
 | Diseño coherente con la plataforma | Tokens Fiori en `wwwroot/css/app.css`, Shell Bar, Icon Tab Bar, Object Status, Object Page, Footer Toolbar |
