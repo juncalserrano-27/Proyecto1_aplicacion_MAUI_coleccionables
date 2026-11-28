@@ -1,0 +1,158 @@
+@page "/checkin"
+@using CheckInEventos.Movil.Servicios.Dispositivo
+@inject EventosApiClient Api
+@inject PerfilService PerfilLocal
+@inject QrLectorService Qr
+@inject UbicacionService Gps
+@inject NavigationManager Navigation
+
+<h2 class="titulo-seccion">Check-in</h2>
+
+@if (perfil is null)
+{
+    <div class="message-strip informativo">
+        <span><Icono Nombre="employee" />Primero identifícate con tu matrícula.</span>
+        <button class="btn" @onclick='() => Navigation.NavigateTo("/perfil")'>Ir a mi perfil</button>
+    </div>
+}
+else if (procesando)
+{
+    @* Busy Indicator con el paso actual *@
+    <div class="tarjeta con-padding paso-actual">
+        <div class="spinner"></div>
+        <div>@pasoActual</div>
+    </div>
+}
+else if (respuesta is not null)
+{
+    <div class="tarjeta con-padding resultado @(respuesta.Exito ? "exito" : "fallo")">
+        <div class="resultado-icono"><Icono Nombre="@(respuesta.Exito ? "sys-enter-2" : "error")" /></div>
+        <h3>@(respuesta.Exito ? "¡Check-in registrado!" : "No se pudo registrar")</h3>
+        <p>@respuesta.Mensaje</p>
+        @if (respuesta.EventoNombre is not null)
+        {
+            <div class="etiqueta"><Icono Nombre="calendar" /> @respuesta.EventoNombre</div>
+        }
+        @if (respuesta.Timestamp is not null)
+        {
+            <div class="etiqueta"><Icono Nombre="date-time" /> @respuesta.Timestamp.Value.ToString("dd/MM/yyyy HH:mm:ss")</div>
+        }
+        @if (respuesta.DistanciaMetros is not null)
+        {
+            <div class="etiqueta"><Icono Nombre="map" /> A @respuesta.DistanciaMetros.Value.ToString("N0") m del punto del evento</div>
+        }
+        @if (ubicacion is not null)
+        {
+            <div class="coordenadas">GPS: @ubicacion.Latitud.ToString("F5"), @ubicacion.Longitud.ToString("F5") (±@(ubicacion.PrecisionMetros?.ToString("N0") ?? "?") m)</div>
+        }
+    </div>
+    <div class="acciones-fila">
+        @if (respuesta.EventoId is not null)
+        {
+            <button class="btn btn-sec" @onclick='() => Navigation.NavigateTo($"/eventos/{respuesta.EventoId}")'>Ver evento</button>
+        }
+        <button class="btn" @onclick="Reiniciar"><Icono Nombre="qr-code" />Escanear otro</button>
+    </div>
+}
+else
+{
+    <div class="tarjeta con-padding perfil">
+        <div class="avatar-iniciales">@perfil.Nombre[..1]</div>
+        <div>
+            <div class="item-titulo">@perfil.Nombre</div>
+            <div class="etiqueta">@perfil.Matricula · @perfil.Carrera</div>
+        </div>
+    </div>
+
+    @if (error is not null)
+    {
+        <div class="message-strip error"><span><Icono Nombre="message-error" />@error</span></div>
+    }
+
+    @* Flujo central: QR (cámara) + GPS *@
+    <div class="tarjeta con-padding escaner">
+        <Icono Nombre="qr-code" />
+        <h3>Escanea el QR del evento</h3>
+        <p class="etiqueta">Al llegar, escanea el código que muestra el organizador. Validamos tu ubicación con el GPS.</p>
+        <button class="btn btn-grande" @onclick="EscanearConCamaraAsync"><Icono Nombre="camera" />Escanear con la cámara</button>
+        <button class="btn btn-sec btn-grande" @onclick="ElegirImagenAsync"><Icono Nombre="picture" />Elegir imagen del QR</button>
+    </div>
+
+    @* Respaldo: teclear el código impreso debajo del QR *@
+    <div class="tarjeta con-padding">
+        <label>¿Sin cámara? Escribe el código del evento</label>
+        <div class="fila-codigo">
+            <input @bind="codigoManual" @bind:event="oninput" maxlength="8" placeholder="Ej. F6QSA5PU" />
+            <button class="btn btn-sec" disabled="@(CodigoQr.ExtraerCodigo(codigoManual) is null)" @onclick="UsarCodigoManualAsync">Registrar</button>
+        </div>
+    </div>
+}
+
+@code {
+    private AsistenteDto? perfil;
+    private bool procesando;
+    private string pasoActual = string.Empty;
+    private string? error;
+    private string codigoManual = string.Empty;
+    private CheckInResponse? respuesta;
+    private Ubicacion? ubicacion;
+
+    protected override void OnInitialized() => perfil = PerfilLocal.Actual;
+
+    private Task EscanearConCamaraAsync() => ProcesarAsync(Qr.EscanearConCamaraAsync);
+
+    private Task ElegirImagenAsync() => ProcesarAsync(Qr.LeerDesdeImagenAsync);
+
+    private Task UsarCodigoManualAsync()
+        => ProcesarAsync(() => Task.FromResult(Resultado<string?>.Exito(codigoManual)));
+
+    // 1) leer QR  2) obtener GPS  3) mandar el check-in al servidor
+    private async Task ProcesarAsync(Func<Task<Resultado<string?>>> leerCodigo)
+    {
+        error = null;
+        procesando = true;
+        pasoActual = "Leyendo el código QR...";
+        StateHasChanged();
+
+        try
+        {
+            var lectura = await leerCodigo();
+            if (!lectura.Ok) { error = lectura.Error; return; }
+            if (lectura.Valor is null) return;   // el usuario canceló
+
+            var codigo = CodigoQr.ExtraerCodigo(lectura.Valor);
+            if (codigo is null) { error = "Ese QR no corresponde a un evento de la universidad."; return; }
+
+            pasoActual = "Obteniendo tu ubicación (GPS)...";
+            StateHasChanged();
+            var gps = await Gps.ObtenerAsync();
+            if (!gps.Ok) { error = gps.Error; return; }
+            ubicacion = gps.Valor!;
+
+            pasoActual = "Registrando tu llegada...";
+            StateHasChanged();
+            var resultado = await Api.CheckInAsync(new CheckInRequest
+            {
+                Codigo = codigo,
+                Matricula = perfil!.Matricula,
+                Latitud = ubicacion.Latitud,
+                Longitud = ubicacion.Longitud,
+                PrecisionMetros = ubicacion.PrecisionMetros
+            });
+
+            if (resultado.Ok) respuesta = resultado.Valor;
+            else error = resultado.Error;
+        }
+        finally
+        {
+            procesando = false;
+        }
+    }
+
+    private void Reiniciar()
+    {
+        respuesta = null;
+        error = null;
+        codigoManual = string.Empty;
+    }
+}

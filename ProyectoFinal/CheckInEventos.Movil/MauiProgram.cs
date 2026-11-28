@@ -1,4 +1,5 @@
 using CheckInEventos.Movil.Servicios;
+using CheckInEventos.Movil.Servicios.Dispositivo;
 using Microsoft.Extensions.Logging;
 
 namespace CheckInEventos.Movil;
@@ -35,6 +36,10 @@ public static class MauiProgram
 
         // Perfil del asistente guardado en el dispositivo
         builder.Services.AddSingleton<PerfilService>();
+
+        // Capacidades del dispositivo: cámara (QR) y GPS
+        builder.Services.AddSingleton<QrLectorService>();
+        builder.Services.AddSingleton<UbicacionService>();
 
 #if DEBUG
         builder.Services.AddBlazorWebViewDeveloperTools();
