@@ -3,6 +3,7 @@
 @inject PerfilService PerfilLocal
 
 <h2 class="titulo-seccion">Mi perfil</h2>
+<p class="descripcion-pagina">Identifícate como alumno para poder registrar tu llegada a los eventos. Se guarda en este teléfono.</p>
 
 @if (actual is not null)
 {
@@ -13,66 +14,136 @@
             <div class="etiqueta">@actual.Matricula · @actual.Carrera</div>
         </div>
     </div>
+    @if (recienRegistrado)
+    {
+        <div class="message-strip exito"><span><Icono Nombre="sys-enter-2" />¡Listo! Ya estás registrado. Ahora ve a Check-in cuando llegues a un evento.</span></div>
+    }
     <p class="etiqueta">Con este perfil se registran tus check-ins.</p>
     <button class="btn btn-sec" @onclick="CerrarSesion">Cambiar de alumno</button>
 }
 else
 {
-    <p class="etiqueta">Escribe tu matrícula para identificarte al hacer check-in. Se guarda en este teléfono.</p>
+    @* Segmented Button: alumno existente o registro nuevo *@
+    <div class="segmentado">
+        <button class="@(modoNuevo ? "" : "activo")" @onclick="() => CambiarModo(false)">Ya estoy registrado</button>
+        <button class="@(modoNuevo ? "activo" : "")" @onclick="() => CambiarModo(true)">Soy nuevo</button>
+    </div>
 
-    <EditForm Model="formulario" OnValidSubmit="IdentificarAsync">
-        <DataAnnotationsValidator />
-        @if (error is not null)
-        {
-            <div class="message-strip error"><span><Icono Nombre="message-error" />@error</span></div>
-        }
-        <div class="tarjeta con-padding">
-            <label>Matrícula <span class="obligatorio">*</span></label>
-            <InputText @bind-Value="formulario.Matricula" placeholder="Ej. UM2022001" />
-            <ValidationMessage For="() => formulario.Matricula" />
-            <p class="ayuda">Para probar usa cualquier matrícula de UM2022001 a UM2022150.</p>
-        </div>
-        <button type="submit" class="btn" disabled="@buscando">@(buscando ? "Buscando..." : "Guardar")</button>
-    </EditForm>
+    @if (error is not null)
+    {
+        <div class="message-strip error" style="margin-top:12px;"><span><Icono Nombre="message-error" />@error</span></div>
+    }
+
+    @if (!modoNuevo)
+    {
+        <EditForm Model="acceso" OnValidSubmit="IdentificarAsync" class="formulario-perfil">
+            <DataAnnotationsValidator />
+            <div class="tarjeta con-padding">
+                <label>Matrícula <span class="obligatorio">*</span></label>
+                <InputText @bind-Value="acceso.Matricula" placeholder="Ej. UM2022001" />
+                <ValidationMessage For="() => acceso.Matricula" />
+                <p class="ayuda">Alumnos de prueba: UM2022001 a UM2022150.</p>
+            </div>
+            <button type="submit" class="btn" disabled="@ocupado">@(ocupado ? "Buscando..." : "Entrar")</button>
+        </EditForm>
+    }
+    else
+    {
+        @* Registro de alumno nuevo: mismas reglas en la app y en la API (NuevoAsistenteDto) *@
+        <EditForm Model="nuevo" OnValidSubmit="RegistrarAsync" class="formulario-perfil">
+            <DataAnnotationsValidator />
+            <div class="tarjeta con-padding">
+                <label>Nombre completo <span class="obligatorio">*</span></label>
+                <InputText @bind-Value="nuevo.Nombre" placeholder="Ej. Juncal Serrano" />
+                <ValidationMessage For="() => nuevo.Nombre" />
+
+                <label>Matrícula <span class="obligatorio">*</span></label>
+                <InputText @bind-Value="nuevo.Matricula" placeholder="Ej. UM2023045" />
+                <ValidationMessage For="() => nuevo.Matricula" />
+
+                <label>Carrera <span class="obligatorio">*</span></label>
+                <InputSelect @bind-Value="nuevo.Carrera">
+                    <option value="">Selecciona tu carrera</option>
+                    @foreach (var carrera in NuevoAsistenteDto.Carreras)
+                    {
+                        <option value="@carrera">@carrera</option>
+                    }
+                </InputSelect>
+                <ValidationMessage For="() => nuevo.Carrera" />
+            </div>
+            <button type="submit" class="btn" disabled="@ocupado"><Icono Nombre="add" />@(ocupado ? "Registrando..." : "Registrarme")</button>
+        </EditForm>
+    }
 }
 
 @code {
     private AsistenteDto? actual;
-    private readonly FormularioPerfil formulario = new();
-    private bool buscando;
+    private readonly FormularioAcceso acceso = new();
+    private NuevoAsistenteDto nuevo = new();
+    private bool modoNuevo;
+    private bool ocupado;
+    private bool recienRegistrado;
     private string? error;
 
     protected override void OnInitialized() => actual = PerfilLocal.Actual;
 
+    private void CambiarModo(bool esNuevo)
+    {
+        modoNuevo = esNuevo;
+        error = null;
+    }
+
+    // Alumno que ya existe: se busca su matrícula en el servidor (OData $filter)
     private async Task IdentificarAsync()
     {
-        buscando = true;
+        ocupado = true;
         error = null;
 
-        var resultado = await Api.BuscarAsistenteAsync(formulario.Matricula);
+        var resultado = await Api.BuscarAsistenteAsync(acceso.Matricula);
         if (!resultado.Ok)
             error = resultado.Error;
         else if (resultado.Valor is null)
-            error = "No encontramos esa matrícula.";
+            error = "No encontramos esa matrícula. Si eres nuevo, elige 'Soy nuevo'.";
         else
-        {
-            PerfilLocal.Guardar(resultado.Valor);
-            actual = resultado.Valor;
-        }
+            Entrar(resultado.Valor, esNuevo: false);
 
-        buscando = false;
+        ocupado = false;
+    }
+
+    // Alumno nuevo: se da de alta en el servidor (POST /api/asistentes)
+    private async Task RegistrarAsync()
+    {
+        ocupado = true;
+        error = null;
+
+        var resultado = await Api.RegistrarAsistenteAsync(nuevo);
+        if (resultado.Ok)
+            Entrar(resultado.Valor!, esNuevo: true);
+        else
+            error = resultado.Error;
+
+        ocupado = false;
+    }
+
+    private void Entrar(AsistenteDto asistente, bool esNuevo)
+    {
+        PerfilLocal.Guardar(asistente);
+        actual = asistente;
+        recienRegistrado = esNuevo;
     }
 
     private void CerrarSesion()
     {
         PerfilLocal.Borrar();
         actual = null;
+        recienRegistrado = false;
+        nuevo = new();
     }
 
     private static string Iniciales(string nombre)
         => string.Concat(nombre.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(p => p[0]));
 
-    private class FormularioPerfil
+    private class FormularioAcceso
     {
         [Required(ErrorMessage = "La matrícula es obligatoria")]
         [RegularExpression("^[A-Za-z]{2}[0-9]{7}$", ErrorMessage = "Formato: 2 letras y 7 números (ej. UM2022001)")]

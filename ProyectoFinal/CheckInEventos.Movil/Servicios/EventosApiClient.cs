@@ -68,6 +68,27 @@ public class EventosApiClient(HttpClient http)
         }
     }
 
+    // POST /api/asistentes  (registro de un alumno nuevo; 409 si la matrícula ya existe)
+    public async Task<Resultado<AsistenteDto>> RegistrarAsistenteAsync(NuevoAsistenteDto nuevo, CancellationToken ct = default)
+    {
+        try
+        {
+            var respuesta = await http.PostAsJsonAsync("api/asistentes", nuevo, Json, ct);
+            if (respuesta.IsSuccessStatusCode)
+                return Resultado<AsistenteDto>.Exito((await respuesta.Content.ReadFromJsonAsync<AsistenteDto>(Json, ct))!);
+
+            var problema = await respuesta.Content.ReadFromJsonAsync<ProblemaValidacion>(Json, ct);
+            var mensajes = problema?.Errors?.SelectMany(e => e.Value).ToList() ?? [];
+            if (mensajes.Count == 0 && !string.IsNullOrEmpty(problema?.Detail))
+                mensajes.Add(problema.Detail);
+            return Resultado<AsistenteDto>.Falla(mensajes.Count > 0 ? string.Join(" ", mensajes) : $"No se pudo registrar ({(int)respuesta.StatusCode}).");
+        }
+        catch (Exception ex)
+        {
+            return Resultado<AsistenteDto>.Falla(MensajeDeError(ex));
+        }
+    }
+
     // POST /api/checkin  (200 = registrado, 422 = rechazado con motivo)
     public async Task<Resultado<CheckInResponse>> CheckInAsync(CheckInRequest solicitud, CancellationToken ct = default)
     {
@@ -112,5 +133,5 @@ public class EventosApiClient(HttpClient http)
         _ => "Ocurrió un error inesperado."
     };
 
-    private record ProblemaValidacion(Dictionary<string, string[]>? Errors);
+    private record ProblemaValidacion(Dictionary<string, string[]>? Errors, string? Detail);
 }

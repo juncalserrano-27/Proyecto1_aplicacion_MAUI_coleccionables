@@ -506,3 +506,8 @@ input.invalid, select.invalid {
 .hora { text-align: right; font-weight: 700; white-space: nowrap; }
 .list-item.nuevo { animation: resaltar 3s ease-out; }
 @keyframes resaltar { from { background: var(--sapSuccessBackground); } to { background: transparent; } }
+
+/* Descripción corta debajo del título de cada pantalla */
+.descripcion-pagina { color: var(--sapContent_LabelColor); margin: -4px 0 12px 0; font-size: 13px; }
+.message-strip.exito { background: var(--sapSuccessBackground); border: 1px solid var(--sapPositiveColor); color: var(--sapPositiveColor); }
+.formulario-perfil { margin-top: 12px; }

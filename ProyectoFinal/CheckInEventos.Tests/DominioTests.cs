@@ -117,3 +117,27 @@ public class NuevoEventoDtoTests
         Assert.Contains(Validar(dto), r => r.MemberNames.Contains(nameof(NuevoEventoDto.Latitud)));
     }
 }
+
+public class NuevoAsistenteDtoTests
+{
+    private static List<ValidationResult> Validar(NuevoAsistenteDto dto)
+    {
+        var resultados = new List<ValidationResult>();
+        Validator.TryValidateObject(dto, new ValidationContext(dto), resultados, validateAllProperties: true);
+        return resultados;
+    }
+
+    [Fact]
+    public void Un_alumno_completo_es_valido()
+        => Assert.Empty(Validar(new NuevoAsistenteDto { Nombre = "Juncal Serrano", Matricula = "UM2023045", Carrera = "Ing. en Software" }));
+
+    [Theory]
+    [InlineData("UM123")]       // muy corta
+    [InlineData("2023045UM")]   // al revés
+    [InlineData("")]            // vacía
+    public void Rechaza_matriculas_con_formato_invalido(string matricula)
+    {
+        var dto = new NuevoAsistenteDto { Nombre = "Juncal Serrano", Matricula = matricula, Carrera = "Derecho" };
+        Assert.Contains(Validar(dto), r => r.MemberNames.Contains(nameof(NuevoAsistenteDto.Matricula)));
+    }
+}
