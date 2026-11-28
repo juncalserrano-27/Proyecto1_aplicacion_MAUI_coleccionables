@@ -1,0 +1,81 @@
+@page "/perfil"
+@inject EventosApiClient Api
+@inject PerfilService PerfilLocal
+
+<h2 class="titulo-seccion">Mi perfil</h2>
+
+@if (actual is not null)
+{
+    <div class="tarjeta con-padding perfil">
+        <div class="avatar-iniciales">@Iniciales(actual.Nombre)</div>
+        <div>
+            <div class="item-titulo">@actual.Nombre</div>
+            <div class="etiqueta">@actual.Matricula · @actual.Carrera</div>
+        </div>
+    </div>
+    <p class="etiqueta">Con este perfil se registran tus check-ins.</p>
+    <button class="btn btn-sec" @onclick="CerrarSesion">Cambiar de alumno</button>
+}
+else
+{
+    <p class="etiqueta">Escribe tu matrícula para identificarte al hacer check-in. Se guarda en este teléfono.</p>
+
+    <EditForm Model="formulario" OnValidSubmit="IdentificarAsync">
+        <DataAnnotationsValidator />
+        @if (error is not null)
+        {
+            <div class="message-strip error"><span><Icono Nombre="message-error" />@error</span></div>
+        }
+        <div class="tarjeta con-padding">
+            <label>Matrícula <span class="obligatorio">*</span></label>
+            <InputText @bind-Value="formulario.Matricula" placeholder="Ej. UM2022001" />
+            <ValidationMessage For="() => formulario.Matricula" />
+            <p class="ayuda">Para probar usa cualquier matrícula de UM2022001 a UM2022150.</p>
+        </div>
+        <button type="submit" class="btn" disabled="@buscando">@(buscando ? "Buscando..." : "Guardar")</button>
+    </EditForm>
+}
+
+@code {
+    private AsistenteDto? actual;
+    private readonly FormularioPerfil formulario = new();
+    private bool buscando;
+    private string? error;
+
+    protected override void OnInitialized() => actual = PerfilLocal.Actual;
+
+    private async Task IdentificarAsync()
+    {
+        buscando = true;
+        error = null;
+
+        var resultado = await Api.BuscarAsistenteAsync(formulario.Matricula);
+        if (!resultado.Ok)
+            error = resultado.Error;
+        else if (resultado.Valor is null)
+            error = "No encontramos esa matrícula.";
+        else
+        {
+            PerfilLocal.Guardar(resultado.Valor);
+            actual = resultado.Valor;
+        }
+
+        buscando = false;
+    }
+
+    private void CerrarSesion()
+    {
+        PerfilLocal.Borrar();
+        actual = null;
+    }
+
+    private static string Iniciales(string nombre)
+        => string.Concat(nombre.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(p => p[0]));
+
+    private class FormularioPerfil
+    {
+        [Required(ErrorMessage = "La matrícula es obligatoria")]
+        [RegularExpression("^[A-Za-z]{2}[0-9]{7}$", ErrorMessage = "Formato: 2 letras y 7 números (ej. UM2022001)")]
+        public string Matricula { get; set; } = string.Empty;
+    }
+}

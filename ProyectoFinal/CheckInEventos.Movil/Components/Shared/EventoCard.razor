@@ -1,0 +1,23 @@
+@* Renglón de la lista de eventos (Standard List Item de Fiori).
+   Avisa al padre cuando lo seleccionan con un EventCallback. *@
+<div class="list-item" @onclick="() => OnSeleccionado.InvokeAsync(Evento)">
+    <div class="fecha-bloque">
+        <div class="dia">@Evento.FechaInicio.ToString("dd")</div>
+        <div class="mes">@Evento.FechaInicio.ToString("MMM").ToUpperInvariant()</div>
+    </div>
+    <div class="textos">
+        <div class="item-titulo">@Evento.Nombre</div>
+        <div class="etiqueta">@Evento.Tipo · @Evento.Lugar · @Evento.FechaInicio.ToString("HH:mm")</div>
+        <ChipEstado Estado="Evento.Estado" />
+    </div>
+    <div class="numero">@Evento.Asistentes<span class="unidad">/@Evento.Capacidad</span></div>
+    <span class="flecha"><Icono Nombre="slim-arrow-right" /></span>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public EventoDto Evento { get; set; } = default!;
+
+    [Parameter]
+    public EventCallback<EventoDto> OnSeleccionado { get; set; }
+}

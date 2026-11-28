@@ -1,0 +1,15 @@
+@inherits LayoutComponentBase
+
+@* Shell Bar de Fiori + Icon Tab Bar con las secciones de la app *@
+<div class="shellbar">
+    <div class="titulo-app"><Icono Nombre="qr-code" /> Check-in Eventos</div>
+    <nav class="tabbar">
+        <NavLink href="/" Match="NavLinkMatch.All"><Icono Nombre="calendar" />Eventos</NavLink>
+        <NavLink href="/checkin"><Icono Nombre="camera" />Check-in</NavLink>
+        <NavLink href="/perfil"><Icono Nombre="employee" />Mi perfil</NavLink>
+    </nav>
+</div>
+
+<div class="contenido">
+    @Body
+</div>

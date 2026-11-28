@@ -1,0 +1,89 @@
+@page "/"
+@inject EventosApiClient Api
+@inject NavigationManager Navigation
+
+<div class="encabezado-pagina">
+    <h2 class="titulo-seccion">Eventos</h2>
+    <button class="btn" @onclick='() => Navigation.NavigateTo("/eventos/nuevo")'><Icono Nombre="add" />Nuevo evento</button>
+</div>
+
+@* Búsqueda en el servidor con $filter (se dispara con cada tecla) *@
+<div class="busqueda">
+    <Icono Nombre="search" />
+    <input placeholder="Buscar por nombre o lugar..." @bind="busqueda" @bind:event="oninput" @bind:after="CargarAsync" />
+</div>
+
+@* Filtro por estado (Segmented Button de Fiori) *@
+<div class="segmentado">
+    @foreach (var opcion in Filtros)
+    {
+        <button class="@(filtro == opcion.Valor ? "activo" : "")" @onclick="() => filtro = opcion.Valor">@opcion.Texto</button>
+    }
+</div>
+
+@if (cargando)
+{
+    <div class="busy">Cargando eventos...</div>
+}
+else if (error is not null)
+{
+    <div class="message-strip error">
+        <span><Icono Nombre="message-error" />@error</span>
+        <button class="btn btn-sec" @onclick="CargarAsync">Reintentar</button>
+    </div>
+}
+else
+{
+    <h3 class="titulo-lista">@Filtrados.Count() eventos</h3>
+    <div class="tarjeta">
+        @if (!Filtrados.Any())
+        {
+            <div class="vacio">
+                <Icono Nombre="calendar" />
+                <h3>No hay eventos</h3>
+                <p class="etiqueta">Cambia el filtro o crea uno nuevo.</p>
+            </div>
+        }
+        @foreach (var evento in Filtrados)
+        {
+            <EventoCard Evento="evento" OnSeleccionado="VerDetalle" />
+        }
+    </div>
+}
+
+@code {
+    private record OpcionFiltro(string Texto, EstadoEvento? Valor);
+
+    private static readonly OpcionFiltro[] Filtros =
+    [
+        new("Todos", null),
+        new("En curso", EstadoEvento.EnCurso),
+        new("Próximos", EstadoEvento.Proximo),
+        new("Finalizados", EstadoEvento.Finalizado)
+    ];
+
+    private List<EventoDto> eventos = new();
+    private string busqueda = string.Empty;
+    private EstadoEvento? filtro;
+    private bool cargando = true;
+    private string? error;
+
+    // En curso primero, luego próximos y al final los terminados
+    private IEnumerable<EventoDto> Filtrados => eventos
+        .Where(e => filtro is null || e.Estado == filtro)
+        .OrderBy(e => e.Estado)
+        .ThenBy(e => e.Estado == EstadoEvento.Finalizado ? -e.FechaInicio.Ticks : e.FechaInicio.Ticks);
+
+    protected override async Task OnInitializedAsync() => await CargarAsync();
+
+    private async Task CargarAsync()
+    {
+        var resultado = await Api.ObtenerEventosAsync(busqueda);
+        error = resultado.Error;
+        eventos = resultado.Valor ?? new();
+        cargando = false;
+    }
+
+    // Navegación con parámetro de ruta: el Id viaja en la URL
+    private void VerDetalle(EventoDto evento) => Navigation.NavigateTo($"/eventos/{evento.Id}");
+}

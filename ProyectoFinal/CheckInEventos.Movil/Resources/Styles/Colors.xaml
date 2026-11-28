@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+
+    <!-- Colores oficiales de SAP Fiori Horizon (sap_horizon/css_variables.css).
+         La interfaz es Blazor (wwwroot/css/app.css); aquí solo los usa el contenedor nativo. -->
+    <Color x:Key="FioriBrand">#0070F2</Color>        <!-- sapBrandColor -->
+    <Color x:Key="FioriShell">#FFFFFF</Color>        <!-- sapShellColor -->
+    <Color x:Key="FioriBackground">#F5F6F7</Color>   <!-- sapBackgroundColor -->
+    <Color x:Key="FioriText">#131E29</Color>         <!-- sapTextColor -->
+
+</ResourceDictionary>
