@@ -361,3 +361,7 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+# Proyecto final: base de datos local de la API
+*.db
+*.db-shm
+*.db-wal

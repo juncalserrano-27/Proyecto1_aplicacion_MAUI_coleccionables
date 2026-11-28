@@ -13,8 +13,8 @@
 		<!-- For example: <RuntimeIdentifiers>maccatalyst-x64;maccatalyst-arm64</RuntimeIdentifiers> -->
 
 		<OutputType>Exe</OutputType>
-		<!-- El servicio OData es otro proyecto: la app MAUI no debe compilar sus archivos -->
-		<DefaultItemExcludes>$(DefaultItemExcludes);ServicioOData\**</DefaultItemExcludes>
+		<!-- ServicioOData y ProyectoFinal son otros proyectos: esta app no debe compilar sus archivos -->
+		<DefaultItemExcludes>$(DefaultItemExcludes);ServicioOData\**;ProyectoFinal\**</DefaultItemExcludes>
 		<RootNamespace>RepasoMAUI</RootNamespace>
 		<UseMaui>true</UseMaui>
 		<SingleProject>true</SingleProject>
