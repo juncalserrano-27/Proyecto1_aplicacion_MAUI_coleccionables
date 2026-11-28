@@ -71,7 +71,7 @@ else
     // En curso primero, luego próximos y al final los terminados
     private IEnumerable<EventoDto> Filtrados => eventos
         .Where(e => filtro is null || e.Estado == filtro)
-        .OrderBy(e => e.Estado)
+        .OrderBy(e => e.Estado switch { EstadoEvento.EnCurso => 0, EstadoEvento.Proximo => 1, _ => 2 })
         .ThenBy(e => e.Estado == EstadoEvento.Finalizado ? -e.FechaInicio.Ticks : e.FechaInicio.Ticks);
 
     protected override async Task OnInitializedAsync() => await CargarAsync();
