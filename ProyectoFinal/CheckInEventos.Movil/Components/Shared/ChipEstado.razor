@@ -1,0 +1,28 @@
+@* Object Status de Fiori para el estado del evento *@
+<span class="chip @Css"><Icono Nombre="@IconoEstado" />@Texto</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public EstadoEvento Estado { get; set; }
+
+    private string Texto => Estado switch
+    {
+        EstadoEvento.EnCurso => "En curso",
+        EstadoEvento.Proximo => "Próximo",
+        _ => "Finalizado"
+    };
+
+    private string Css => Estado switch
+    {
+        EstadoEvento.EnCurso => "positivo",
+        EstadoEvento.Proximo => "informativo",
+        _ => "neutro"
+    };
+
+    private string IconoEstado => Estado switch
+    {
+        EstadoEvento.EnCurso => "in-progress",
+        EstadoEvento.Proximo => "future",
+        _ => "past"
+    };
+}

@@ -1,0 +1,140 @@
+@page "/eventos/nuevo"
+@using CheckInEventos.Movil.Servicios.Dispositivo
+@inject EventosApiClient Api
+@inject UbicacionService Gps
+@inject NavigationManager Navigation
+
+<h2 class="titulo-seccion">Nuevo evento</h2>
+
+@* EditForm + DataAnnotationsValidator: usa las reglas de NuevoEventoDto (proyecto Shared),
+   las mismas que vuelve a revisar la API al recibir el POST *@
+<EditForm Model="evento" OnValidSubmit="GuardarAsync">
+    <DataAnnotationsValidator />
+
+    @if (errorServidor is not null)
+    {
+        <div class="message-strip error"><span><Icono Nombre="message-error" />@errorServidor</span></div>
+    }
+
+    <div class="tarjeta con-padding">
+        <h3 class="subtitulo">Datos generales</h3>
+
+        <label>Nombre <span class="obligatorio">*</span></label>
+        <InputText @bind-Value="evento.Nombre" placeholder="Ej. Conferencia de Ciberseguridad" />
+        <ValidationMessage For="() => evento.Nombre" />
+
+        <label>Tipo <span class="obligatorio">*</span></label>
+        <InputSelect @bind-Value="evento.Tipo">
+            <option value="">Selecciona un tipo</option>
+            @foreach (var tipo in NuevoEventoDto.TiposPermitidos)
+            {
+                <option value="@tipo">@tipo</option>
+            }
+        </InputSelect>
+        <ValidationMessage For="() => evento.Tipo" />
+
+        <div class="dos-columnas">
+            <div>
+                <label>Fecha y hora <span class="obligatorio">*</span></label>
+                <InputDate Type="InputDateType.DateTimeLocal" @bind-Value="evento.FechaInicio" />
+                <ValidationMessage For="() => evento.FechaInicio" />
+            </div>
+            <div>
+                <label>Duración (minutos) <span class="obligatorio">*</span></label>
+                <InputNumber @bind-Value="evento.DuracionMinutos" />
+                <ValidationMessage For="() => evento.DuracionMinutos" />
+            </div>
+        </div>
+
+        <label>Lugar <span class="obligatorio">*</span></label>
+        <InputText @bind-Value="evento.Lugar" placeholder="Ej. Auditorio principal" />
+        <ValidationMessage For="() => evento.Lugar" />
+
+        <div class="dos-columnas">
+            <div>
+                <label>Capacidad <span class="obligatorio">*</span></label>
+                <InputNumber @bind-Value="evento.Capacidad" />
+                <ValidationMessage For="() => evento.Capacidad" />
+            </div>
+            <div>
+                <label>Inscritos</label>
+                <InputNumber @bind-Value="evento.Inscritos" />
+                <ValidationMessage For="() => evento.Inscritos" />
+            </div>
+        </div>
+    </div>
+
+    @* Capacidad del dispositivo: el organizador fija el punto del evento con su GPS *@
+    <div class="tarjeta con-padding">
+        <h3 class="subtitulo">Ubicación para validar el check-in</h3>
+        <p class="etiqueta">Párate en el lugar del evento y toma tu ubicación. Los asistentes deberán estar dentro del radio.</p>
+
+        <button type="button" class="btn btn-sec" disabled="@ubicando" @onclick="UsarMiUbicacionAsync">
+            <Icono Nombre="locate-me" />@(ubicando ? "Obteniendo ubicación..." : "Usar mi ubicación (GPS)")
+        </button>
+
+        @if (evento.Latitud != 0 || evento.Longitud != 0)
+        {
+            <div class="coordenadas">@evento.Latitud.ToString("F5"), @evento.Longitud.ToString("F5") @(precision is null ? "" : $"(±{precision:N0} m)")</div>
+        }
+        @if (errorGps is not null)
+        {
+            <div class="validation-message">@errorGps</div>
+        }
+        <ValidationMessage For="() => evento.Latitud" />
+
+        <label>Radio permitido (metros) <span class="obligatorio">*</span></label>
+        <InputNumber @bind-Value="evento.RadioMetros" />
+        <ValidationMessage For="() => evento.RadioMetros" />
+    </div>
+
+    @* Footer Toolbar: Cancelar (Default) y Crear (Emphasized) *@
+    <div class="footer">
+        <button type="button" class="btn btn-sec" @onclick='() => Navigation.NavigateTo("/")'>Cancelar</button>
+        <button type="submit" class="btn" disabled="@guardando"><Icono Nombre="add" />@(guardando ? "Creando..." : "Crear evento")</button>
+    </div>
+</EditForm>
+
+@code {
+    private readonly NuevoEventoDto evento = new();
+    private bool guardando;
+    private bool ubicando;
+    private double? precision;
+    private string? errorGps;
+    private string? errorServidor;
+
+    private async Task UsarMiUbicacionAsync()
+    {
+        ubicando = true;
+        errorGps = null;
+
+        var resultado = await Gps.ObtenerAsync();
+        if (resultado.Ok)
+        {
+            evento.Latitud = Math.Round(resultado.Valor!.Latitud, 6);
+            evento.Longitud = Math.Round(resultado.Valor.Longitud, 6);
+            precision = resultado.Valor.PrecisionMetros;
+        }
+        else
+        {
+            errorGps = resultado.Error;
+        }
+
+        ubicando = false;
+    }
+
+    // Solo se ejecuta si pasaron todas las validaciones
+    private async Task GuardarAsync()
+    {
+        guardando = true;
+        errorServidor = null;
+
+        var resultado = await Api.CrearEventoAsync(evento);
+        if (resultado.Ok)
+            Navigation.NavigateTo($"/eventos/{resultado.Valor!.Id}");
+        else
+            errorServidor = resultado.Error;
+
+        guardando = false;
+    }
+}

@@ -1,0 +1,42 @@
+@* Ícono oficial de SAP Fiori (fuente SAP-icons, tema Horizon).
+   Uso: <Icono Nombre="search" />. Los códigos salen del catálogo oficial SAP-icons.json. *@
+<span class="icono" aria-hidden="true">@Glifo</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Nombre { get; set; } = string.Empty;
+
+    private static readonly Dictionary<string, char> Codigos = new()
+    {
+        ["add"] = '',
+        ["ai"] = '',
+        ["alert"] = '',
+        ["building"] = '',
+        ["calendar"] = '',
+        ["camera"] = '',
+        ["connected"] = '',
+        ["date-time"] = '',
+        ["employee"] = '',
+        ["error"] = '',
+        ["future"] = '',
+        ["group"] = '',
+        ["in-progress"] = '',
+        ["keyboard-and-mouse"] = '',
+        ["list"] = '',
+        ["locate-me"] = '',
+        ["map"] = '',
+        ["message-error"] = '',
+        ["nav-back"] = '',
+        ["past"] = '',
+        ["picture"] = '',
+        ["qr-code"] = '',
+        ["refresh"] = '',
+        ["search"] = '',
+        ["share"] = '',
+        ["share-2"] = '',
+        ["slim-arrow-right"] = '',
+        ["sys-enter-2"] = ''
+    };
+
+    private string Glifo => Codigos.TryGetValue(Nombre, out var c) ? c.ToString() : string.Empty;
+}

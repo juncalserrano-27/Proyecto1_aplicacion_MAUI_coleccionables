@@ -1,0 +1,233 @@
+@page "/eventos/{Id:int}"
+@using CheckInEventos.Movil.Servicios.Dispositivo
+@implements IAsyncDisposable
+@inject EventosApiClient Api
+@inject CheckInTiempoRealService TiempoReal
+@inject QrGeneradorService GeneradorQr
+@inject NavigationManager Navigation
+
+@if (cargando)
+{
+    <div class="busy">Cargando evento...</div>
+}
+else if (evento is null)
+{
+    <div class="message-strip error"><span><Icono Nombre="message-error" />@(error ?? "Evento no encontrado.")</span></div>
+    <button class="btn btn-sec" @onclick="Regresar"><Icono Nombre="nav-back" />Regresar</button>
+}
+else
+{
+    @* ---- Object Page Header ---- *@
+    <div class="tarjeta con-padding">
+        <div class="encabezado-objeto">
+            <h1 class="titulo-objeto">@evento.Nombre</h1>
+            <ChipEstado Estado="evento.Estado" />
+        </div>
+        <div class="etiqueta"><Icono Nombre="calendar" /> @evento.FechaInicio.ToString("dddd dd 'de' MMMM, HH:mm") – @evento.FechaFin.ToString("HH:mm")</div>
+        <div class="etiqueta"><Icono Nombre="building" /> @evento.Lugar · @evento.Tipo</div>
+
+        <div class="kpis">
+            <div>
+                <div class="etiqueta">Llegaron</div>
+                <div class="numero">@evento.Asistentes <span class="unidad">de @evento.Capacidad lugares</span></div>
+            </div>
+            <div>
+                <div class="etiqueta">Inscritos</div>
+                <div class="numero">@evento.Inscritos</div>
+            </div>
+        </div>
+        <div class="barra"><div class="relleno @(evento.PorcentajeOcupacion >= 100 ? "lleno" : "")" style="width:@(Math.Min(evento.PorcentajeOcupacion, 100))%"></div></div>
+        <div class="etiqueta">@evento.PorcentajeOcupacion % de ocupación</div>
+    </div>
+
+    @* ---- Componente de IA: predicción de no-shows ---- *@
+    <h2 class="titulo-seccion"><Icono Nombre="ai" /> Predicción de asistencia (IA)</h2>
+    <div class="tarjeta con-padding ia">
+        @if (prediccion is null)
+        {
+            <p class="etiqueta">Estima cuántos de los @evento.Inscritos inscritos llegarán realmente, con base en el historial de eventos similares, y avisa si se rebasará la capacidad.</p>
+            @if (errorIa is not null)
+            {
+                <div class="message-strip error"><span><Icono Nombre="message-error" />@errorIa</span></div>
+            }
+            <button class="btn" disabled="@analizando" @onclick="AnalizarAsync">
+                <Icono Nombre="ai" />@(analizando ? "Analizando..." : "Analizar con IA")
+            </button>
+        }
+        else
+        {
+            <div class="encabezado-objeto">
+                <div>
+                    <div class="etiqueta">Asistencia esperada</div>
+                    <div class="numero grande">@prediccion.AsistenciaEsperada <span class="unidad">de @prediccion.Capacidad lugares</span></div>
+                </div>
+                <span class="chip @CssRiesgo(prediccion.Riesgo)">Riesgo @prediccion.Riesgo.ToLowerInvariant()</span>
+            </div>
+            <div class="barra"><div class="relleno @CssRiesgo(prediccion.Riesgo)" style="width:@(Math.Min(100, prediccion.Capacidad == 0 ? 0 : prediccion.AsistenciaEsperada * 100 / prediccion.Capacidad))%"></div></div>
+            <p>@prediccion.Explicacion</p>
+            @if (prediccion.SuperaCapacidad)
+            {
+                <div class="message-strip critico">
+                    <span><Icono Nombre="alert" />Se esperan más asistentes que lugares. Considera un salón más grande o cerrar inscripciones.</span>
+                </div>
+            }
+            <div class="fuente">Tasa de asistencia estimada: @prediccion.TasaAsistencia.ToString("P0") · @prediccion.EventosAnalizados eventos analizados · @prediccion.Fuente</div>
+            <button class="btn btn-transparente" @onclick="AnalizarAsync"><Icono Nombre="refresh" />Volver a analizar</button>
+        }
+    </div>
+
+    @* ---- QR del evento (el organizador lo proyecta o imprime) ---- *@
+    <h2 class="titulo-seccion"><Icono Nombre="qr-code" /> QR de acceso</h2>
+    <div class="tarjeta con-padding qr">
+        <img src="@qrDataUri" alt="QR del evento" />
+        <div>
+            <div class="etiqueta">Código del evento</div>
+            <div class="codigo">@evento.CodigoAcceso</div>
+            <p class="etiqueta">Los asistentes escanean este QR al llegar. Solo se acepta dentro de @evento.RadioMetros m del lugar.</p>
+            <button class="btn btn-sec" @onclick="CompartirQrAsync"><Icono Nombre="share-2" />Compartir QR</button>
+        </div>
+    </div>
+
+    @* ---- Llegadas en tiempo real (SignalR) ---- *@
+    <div class="encabezado-pagina">
+        <h2 class="titulo-seccion"><Icono Nombre="group" /> Llegadas</h2>
+        <span class="en-vivo @(enVivo ? "activo" : "")">@(enVivo ? "En vivo" : "Sin conexión en vivo")</span>
+    </div>
+    <div class="tarjeta">
+        @if (evento.Registros.Count == 0)
+        {
+            <div class="vacio">
+                <Icono Nombre="group" />
+                <h3>Aún no llega nadie</h3>
+                <p class="etiqueta">Aquí aparecerán los check-ins en cuanto ocurran.</p>
+            </div>
+        }
+        @foreach (var registro in evento.Registros)
+        {
+            <div class="list-item @(recientes.Contains(registro.Id) ? "nuevo" : "")">
+                <div class="avatar-iniciales chico">@(registro.Asistente?.Nombre[..1] ?? "?")</div>
+                <div class="textos">
+                    <div class="item-titulo">@(registro.Asistente?.Nombre ?? $"Asistente {registro.AsistenteId}")</div>
+                    <div class="etiqueta">@registro.Asistente?.Matricula · @registro.Asistente?.Carrera</div>
+                </div>
+                <div class="hora">
+                    <div>@registro.Timestamp.ToString("HH:mm:ss")</div>
+                    <div class="etiqueta">@registro.DistanciaMetros.ToString("N0") m</div>
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="footer">
+        <button class="btn btn-sec" @onclick="Regresar"><Icono Nombre="nav-back" />Regresar</button>
+        <button class="btn btn-transparente" @onclick="RecargarAsync"><Icono Nombre="refresh" />Actualizar</button>
+    </div>
+}
+
+@code {
+    // Ruta parametrizada con restricción de tipo: /eventos/{Id:int}
+    [Parameter]
+    public int Id { get; set; }
+
+    private EventoDto? evento;
+    private string? error;
+    private bool cargando = true;
+    private string qrDataUri = string.Empty;
+
+    private PrediccionDto? prediccion;
+    private bool analizando;
+    private string? errorIa;
+
+    private bool enVivo;
+    private int? grupoActual;
+    private readonly HashSet<int> recientes = new();
+
+    protected override void OnInitialized()
+    {
+        TiempoReal.NuevoCheckIn += AlLlegarCheckIn;
+        TiempoReal.ConexionCambio += AlCambiarConexion;
+    }
+
+    // Se ejecuta cada vez que cambia el Id de la ruta (no solo la primera vez)
+    protected override async Task OnParametersSetAsync()
+    {
+        if (grupoActual == Id)
+            return;
+
+        if (grupoActual is int anterior)
+            await TiempoReal.SalirAsync(anterior);
+
+        cargando = true;
+        prediccion = null;
+        errorIa = null;
+        recientes.Clear();
+
+        await RecargarAsync();
+        cargando = false;
+
+        grupoActual = Id;
+        enVivo = await TiempoReal.UnirseAsync(Id);
+    }
+
+    private async Task RecargarAsync()
+    {
+        var resultado = await Api.ObtenerEventoAsync(Id);
+        evento = resultado.Valor;
+        error = resultado.Error;
+        if (evento is not null)
+            qrDataUri = GeneradorQr.GenerarDataUri(evento.CodigoAcceso);
+    }
+
+    // Llega desde SignalR (otro hilo): se pasa al hilo de Blazor con InvokeAsync
+    private void AlLlegarCheckIn(RegistroDto registro) => _ = InvokeAsync(() =>
+    {
+        if (evento is null || registro.EventoId != evento.Id || evento.Registros.Any(r => r.Id == registro.Id))
+            return;
+
+        evento.Registros.Insert(0, registro);
+        recientes.Add(registro.Id);
+        StateHasChanged();
+    });
+
+    private void AlCambiarConexion(bool conectado) => _ = InvokeAsync(() =>
+    {
+        enVivo = conectado;
+        StateHasChanged();
+    });
+
+    private async Task AnalizarAsync()
+    {
+        analizando = true;
+        errorIa = null;
+
+        var resultado = await Api.ObtenerPrediccionAsync(Id);
+        prediccion = resultado.Valor;
+        errorIa = resultado.Error;
+
+        analizando = false;
+    }
+
+    private async Task CompartirQrAsync()
+    {
+        if (evento is not null)
+            await GeneradorQr.CompartirAsync(evento.CodigoAcceso, evento.Nombre);
+    }
+
+    private void Regresar() => Navigation.NavigateTo("/");
+
+    private static string CssRiesgo(string riesgo) => riesgo switch
+    {
+        "Alto" => "negativo",
+        "Medio" => "critico",
+        _ => "positivo"
+    };
+
+    // Ciclo de vida: al salir de la página se deja el grupo y se quitan las suscripciones
+    public async ValueTask DisposeAsync()
+    {
+        TiempoReal.NuevoCheckIn -= AlLlegarCheckIn;
+        TiempoReal.ConexionCambio -= AlCambiarConexion;
+        if (grupoActual is int id)
+            await TiempoReal.SalirAsync(id);
+    }
+}
